@@ -1,0 +1,82 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'moondrop'
+    version = '0.1.0'
+
+    repositories {
+        mavenCentral()
+    }
+
+    // 빌드는 최신 JDK로, 결과물은 마인크래프트 1.16.1이 쓰는 Java 8 바이트코드로.
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 8
+        options.encoding = 'UTF-8'
+        options.compilerArgs += ['-Xlint:-options']
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 개발용 마인크래프트: Mojang에서 받은 원본 jar를 공식 이름으로 바꾼 jar를 만들어 컴파일에 쓴다.
+// 사용자 PC에서 Tide가 실행 중에 하는 변환과 같은 코드(JarRemapper)를 쓰므로 이름이 항상 일치한다.
+// ---------------------------------------------------------------------------
+
+ext.mcVersion = '1.16.1'
+ext.mcCacheDir = file('.cache')
+ext.namedMinecraftJar = new File(mcCacheDir, "minecraft-${mcVersion}-named.jar")
+
+def sha1Of = { File f ->
+    def md = MessageDigest.getInstance('SHA-1')
+    f.withInputStream { ins ->
+        byte[] buf = new byte[65536]
+        int n
+        while ((n = ins.read(buf)) != -1) { md.update(buf, 0, n) }
+    }
+    md.digest().encodeHex().toString()
+}
+
+ext.fetchVerified = { String url, File dest, String expectedSha1 ->
+    if (dest.exists() && (expectedSha1 == null || sha1Of(dest) == expectedSha1)) {
+        return dest
+    }
+    dest.parentFile.mkdirs()
+    def tmp = new File(dest.path + '.part')
+    new URL(url).withInputStream { ins -> tmp.withOutputStream { it << ins } }
+    if (expectedSha1 != null && sha1Of(tmp) != expectedSha1) {
+        tmp.delete()
+        throw new GradleException("SHA1 mismatch: $url")
+    }
+    dest.delete()
+    tmp.renameTo(dest)
+    return dest
+}
+
+/** 버전 JSON (작아서 설정 단계에서 받는다. 라이브러리 목록이 필요하기 때문). */
+ext.versionJson = { ->
+    def f = new File(mcCacheDir, "${mcVersion}.json")
+    if (!f.exists()) {
+        def manifest = new JsonSlurper().parse(new URL('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'))
+        def entry = manifest.versions.find { it.id == mcVersion }
+        if (entry == null) throw new GradleException("unknown Minecraft version $mcVersion")
+        fetchVerified(entry.url, f, entry.sha1)
+    }
+    new JsonSlurper().parse(f)
+}
+
+tasks.register('remapMinecraft', JavaExec) {
+    group = 'moondrop'
+    description = 'Downloads Minecraft and remaps it to Mojang names for compiling against.'
+    dependsOn ':tide-bootstrap:jar'
+    outputs.file namedMinecraftJar
+    classpath = files(project(':tide-bootstrap').tasks.named('jar').flatMap { it.archiveFile })
+    mainClass = 'moondrop.tide.remap.JarRemapper'
+    doFirst {
+        def v = versionJson()
+        def jar = fetchVerified(v.downloads.client.url, new File(mcCacheDir, "client-${mcVersion}.jar"), v.downloads.client.sha1)
+        def map = fetchVerified(v.downloads.client_mappings.url, new File(mcCacheDir, "client-${mcVersion}-mappings.txt"), v.downloads.client_mappings.sha1)
+        args jar.path, map.path, namedMinecraftJar.path
+    }
+}

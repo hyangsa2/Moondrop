@@ -1,0 +1,6 @@
+{
+  "id": "moondrop",
+  "name": "Moondrop",
+  "version": "0.1.0",
+  "mixins": ["moondrop.mixins.json"]
+}

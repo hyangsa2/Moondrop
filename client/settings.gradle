@@ -1,0 +1,4 @@
+rootProject.name = 'moondrop-client'
+
+include 'tide-bootstrap'
+include 'moondrop'

@@ -26,6 +26,8 @@ pub struct InstalledVersion {
     pub natives_dir: PathBuf,
     /// log4j 설정 파일 경로가 치환된 JVM 인자
     pub logging_arg: Option<String>,
+    /// Mojang 공식 매핑 파일 (있는 버전만)
+    pub mappings: Option<PathBuf>,
 }
 
 /// 버전 목록. 네트워크가 안 되면 마지막으로 받은 캐시를 쓴다.
@@ -122,6 +124,12 @@ pub async fn install(
     classpath.push(client_jar.clone());
     dedupe(&mut classpath);
 
+    let mappings = json.downloads.client_mappings.as_ref().map(|a| {
+        let path = paths.version_dir(id).join(format!("{id}-client-mappings.txt"));
+        downloads.push(download_of(a, path.clone()));
+        path
+    });
+
     // log4j 설정 (Log4Shell 패치)
     let mut logging_arg = None;
     if let Some(entry) = json.logging.as_ref().and_then(|l| l.client.as_ref()) {
@@ -184,6 +192,7 @@ pub async fn install(
         classpath,
         natives_dir,
         logging_arg,
+        mappings,
     })
 }
 

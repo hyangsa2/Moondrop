@@ -1,0 +1,32 @@
+repositories {
+    maven { url = 'https://libraries.minecraft.net' }
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+}
+
+def mc = rootProject.versionJson()
+
+dependencies {
+    // 공식 이름으로 바꾼 마인크래프트 (실행 시엔 Tide가 같은 jar를 만들어 쓴다)
+    compileOnly files(rootProject.namedMinecraftJar)
+
+    // 마인크래프트가 쓰는 라이브러리 (Mojang 버전 JSON 기준)
+    mc.libraries.each { lib ->
+        if (lib.downloads?.artifact) {
+            compileOnly lib.name
+        }
+    }
+
+    // Mixin 어노테이션 (실행 시엔 Tide jar에 들어 있음)
+    compileOnly('org.spongepowered:mixin:0.8.5') { transitive = false }
+
+    // Tide 버전 정보 등 (실행 시엔 앱 클래스로더에 있음)
+    compileOnly project(':tide-bootstrap')
+}
+
+tasks.named('compileJava') {
+    dependsOn rootProject.tasks.named('remapMinecraft')
+}
+
+jar {
+    archiveFileName = 'moondrop.jar'
+}

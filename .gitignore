@@ -3,6 +3,12 @@ launcher/target/
 target/
 *.part
 
+# Gradle
+client/.gradle/
+client/**/build/
+# 마인크래프트 원본/변환 jar, 매핑 (재배포 금지, 빌드 때 Mojang에서 받음)
+client/.cache/
+
 # 기기별 설정 (빌드 출력 경로 등)
 launcher/.cargo/config.toml
 

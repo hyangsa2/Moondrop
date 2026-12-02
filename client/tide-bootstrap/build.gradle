@@ -1,0 +1,41 @@
+repositories {
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+}
+
+def asmVersion = '9.7.1'
+
+dependencies {
+    // Tide 런타임에 포함 (fat jar)
+    implementation "org.ow2.asm:asm:${asmVersion}"
+    implementation "org.ow2.asm:asm-tree:${asmVersion}"
+    implementation "org.ow2.asm:asm-commons:${asmVersion}"
+    implementation "org.ow2.asm:asm-util:${asmVersion}"
+    implementation "org.ow2.asm:asm-analysis:${asmVersion}"
+    implementation('org.spongepowered:mixin:0.8.5') { transitive = false }
+
+    // 마인크래프트가 이미 클래스패스에 들고 있는 라이브러리 (포함하지 않음)
+    compileOnly 'com.google.code.gson:gson:2.8.0'
+    compileOnly 'com.google.guava:guava:21.0'
+    compileOnly 'org.apache.logging.log4j:log4j-api:2.8.1'
+}
+
+// 의존성(ASM, Mixin)까지 포함한 단일 jar. 런처는 이 jar를 클래스패스 맨 앞에 붙인다.
+jar {
+    archiveFileName = 'tide-bootstrap.jar'
+    manifest {
+        attributes(
+            'Main-Class': 'moondrop.tide.Bootstrap',
+            'Implementation-Title': 'Tide',
+            'Implementation-Version': project.version
+        )
+    }
+    // 의존성의 META-INF/services 는 제외: Mixin jar에 든 LaunchWrapper/ModLauncher 서비스 대신
+    // Tide 자신의 서비스 등록(src/main/resources)만 쓰기 위해.
+    from {
+        configurations.runtimeClasspath.collect {
+            it.isDirectory() ? it : zipTree(it).matching { exclude 'META-INF/services/**' }
+        }
+    }
+    exclude 'module-info.class', 'META-INF/versions/**', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

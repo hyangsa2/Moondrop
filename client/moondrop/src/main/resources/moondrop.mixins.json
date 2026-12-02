@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "moondrop.client.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "AbstractSelectionListMixin",
+    "AbstractSliderButtonMixin",
+    "AbstractWidgetMixin",
+    "EditBoxMixin",
+    "FontMixin",
+    "GameRendererMixin",
+    "GuiMixin",
+    "KeyboardHandlerMixin",
+    "LoadingOverlayMixin",
+    "MainMixin",
+    "MenuFramerateMixin",
+    "MinecraftMixin",
+    "OptionsScreenAccessor",
+    "RenderSystemMixin",
+    "ScreenMixin",
+    "ScreenTooltipMixin",
+    "SimpleReloadInstanceMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

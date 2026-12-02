@@ -86,6 +86,11 @@ impl Paths {
         self.root.join("runtimes").join(component)
     }
 
+    /// Tide 캐시 (공식 이름으로 바꾼 게임 jar 등)
+    pub fn tide_cache(&self) -> PathBuf {
+        self.root.join("cache").join("tide")
+    }
+
     pub fn instance_dir(&self, name: &str) -> PathBuf {
         self.root.join("instances").join(name)
     }

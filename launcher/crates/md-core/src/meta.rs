@@ -49,6 +49,8 @@ pub struct VersionJson {
 #[derive(Debug, Clone, Deserialize)]
 pub struct VersionDownloads {
     pub client: Artifact,
+    /// Mojang 공식 매핑 (1.14.4+). Tide가 게임을 읽을 수 있는 이름으로 바꿀 때 쓴다.
+    pub client_mappings: Option<Artifact>,
 }
 
 /// 다운로드 가능한 파일. 라이브러리면 `path`가 있다.

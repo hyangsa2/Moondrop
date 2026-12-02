@@ -53,6 +53,15 @@ enum Cmd {
         /// 실행하지 않고 명령만 출력
         #[arg(long)]
         dry_run: bool,
+        /// Tide 로더 jar 경로. 지정하면 바닐라 대신 Tide를 거쳐 실행한다.
+        #[arg(long)]
+        tide: Option<PathBuf>,
+        /// Tide가 불러올 모드 jar (여러 번 지정 가능). --tide 가 필요하다.
+        #[arg(long = "mod")]
+        mods: Vec<PathBuf>,
+        /// 추가 JVM 인자 (여러 번 지정 가능). 예: --jvm-arg=-Dmoondrop.pacer=vanilla
+        #[arg(long = "jvm-arg", allow_hyphen_values = true)]
+        jvm_args: Vec<String>,
     },
 }
 
@@ -80,7 +89,10 @@ async fn main() -> Result<()> {
             install::install(&http, &paths, &version, &report).await?;
             println!("✔ {version} 설치 완료 ({:.1}초)", t.elapsed().as_secs_f32());
         }
-        Cmd::Launch { version, offline, memory, instance, dry_run } => {
+        Cmd::Launch { version, offline, memory, instance, dry_run, tide, mods, jvm_args } => {
+            if tide.is_none() && !mods.is_empty() {
+                bail!("--mod 는 --tide 와 함께 써야 합니다");
+            }
             let t = Instant::now();
             let account = Account::offline(&offline)?;
             let installed = install::install(&http, &paths, &version, &report).await?;
@@ -92,15 +104,34 @@ async fn main() -> Result<()> {
                 .unwrap_or_else(|| java::DEFAULT_COMPONENT.to_string());
             let java_exe = java::ensure_runtime(&http, &paths, &component, &report).await?;
 
-            let opts = LaunchOptions {
+            let mut opts = LaunchOptions {
                 java: java_exe,
                 game_dir: paths.instance_dir(&instance),
                 account,
                 memory_mb: memory,
-                extra_jvm_args: Vec::new(),
+                extra_jvm_args: jvm_args,
                 extra_classpath: Vec::new(),
                 main_class: None,
             };
+            if let Some(jar) = tide {
+                let jar = plain_path(&jar)?;
+                println!("▶ Tide 로더 사용: {}", jar.display());
+                let jvm = &mut opts.extra_jvm_args;
+                jvm.push(format!("-Dtide.main={}", installed.json.main_class));
+                jvm.push(format!("-Dtide.gameJar={}", installed.client_jar.display()));
+                jvm.push(format!("-Dtide.cache={}", paths.tide_cache().display()));
+                match &installed.mappings {
+                    Some(m) => jvm.push(format!("-Dtide.mappings={}", m.display())),
+                    None => println!("⚠ {version} 에는 공식 매핑이 없어 이름 기반 Mixin을 쓸 수 없습니다"),
+                }
+                opts.extra_classpath.push(jar);
+                for m in &mods {
+                    let m = plain_path(m)?;
+                    println!("  + 모드: {}", m.display());
+                    opts.extra_classpath.push(m);
+                }
+                opts.main_class = Some("moondrop.tide.Bootstrap".to_string());
+            }
             let mut cmd = launch::build_command(&paths, &installed, &opts)?;
             println!("✔ 준비 완료 ({:.1}초)", t.elapsed().as_secs_f32());
 
@@ -117,6 +148,16 @@ async fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// 절대 경로로 바꾸되, Windows의 \\?\C:\... 접두사는 뗀다 (Java 클래스패스가 못 읽음).
+fn plain_path(p: &std::path::Path) -> Result<PathBuf> {
+    let abs = std::fs::canonicalize(p)
+        .map_err(|e| anyhow::anyhow!("파일을 찾을 수 없습니다 ({}): {e}", p.display()))?;
+    Ok(match abs.to_str().and_then(|s| s.strip_prefix(r"\\?\")) {
+        Some(plain) => PathBuf::from(plain),
+        None => abs,
+    })
 }
 
 fn stage_text(s: Stage) -> &'static str {
