@@ -1,0 +1,18 @@
+[package]
+name = "md-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+bytes.workspace = true
+futures.workspace = true
+sha1.workspace = true
+md-5.workspace = true
+hex.workspace = true
+zip.workspace = true
+dirs.workspace = true

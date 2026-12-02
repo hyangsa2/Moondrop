@@ -1,0 +1,15 @@
+[package]
+name = "md-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "md"
+path = "src/main.rs"
+
+[dependencies]
+md-core.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+clap.workspace = true
+indicatif.workspace = true

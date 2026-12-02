@@ -1,0 +1,16 @@
+# Rust
+launcher/target/
+target/
+*.part
+
+# 기기별 설정 (빌드 출력 경로 등)
+launcher/.cargo/config.toml
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+Thumbs.db
+.DS_Store
